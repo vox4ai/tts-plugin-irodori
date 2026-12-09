@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tts-plugin-irodori"
+version = "0.1.0"
+description = "Irodori-TTS v5 (speech.cpp GGUF) Engine Connector for tts-plugin-bridge"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+    "tts-plugin-bridge",
+]
+
+[tool.uv.sources]
+tts-plugin-bridge = { path = "../tts-plugin-bridge", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-asyncio>=1.3.0",
+    "ruff>=0.15.12",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[project.entry-points."tts_bridge.connectors"]
+irodori = "tts_plugin_irodori.connector:IrodoriConnector"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tts_plugin_irodori"]
