@@ -1,0 +1,27 @@
+version: "3"
+tasks:
+  default:
+    desc: Run unit + acceptance (stub) tests
+    cmds:
+      - task: test
+
+  test:
+    desc: Run unit tests and acceptance tests against the speech.cpp stub
+    cmds:
+      - uv run pytest tests/test_connector.py tests/test_acceptance.py
+
+  e2e:
+    desc: Run the real-engine integration test (needs GGUF model + speech.cpp, ~1.5 min)
+    cmds:
+      - uv run pytest tests/test_acceptance_integration.py
+
+  lint:
+    desc: Run ruff
+    cmds:
+      - uv run ruff check tts_plugin_irodori tests/test_connector.py
+
+  ci:
+    desc: Lint + test (e2e is environment-dependent, run separately)
+    cmds:
+      - task: lint
+      - task: test
