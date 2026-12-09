@@ -16,8 +16,8 @@ import wave
 from pathlib import Path
 
 import pytest
-
 from tts_plugin_bridge import TTSRequest
+
 from tts_plugin_irodori.connector import IrodoriConnector
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

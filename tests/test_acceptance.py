@@ -27,15 +27,13 @@
 
 import io
 import json
-import os
 import stat
 import time
 import wave
-from pathlib import Path
 
 import pytest
-
 from tts_plugin_bridge import ConnectorFactory, TTSRequest
+
 from tts_plugin_irodori.connector import IrodoriConnector
 
 STUB_SCRIPT = r"""#!/usr/bin/env python3
