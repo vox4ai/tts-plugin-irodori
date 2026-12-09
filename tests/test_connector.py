@@ -10,8 +10,8 @@ import os
 import stat
 
 import pytest
-
 from tts_plugin_bridge import TTSRequest
+
 from tts_plugin_irodori.connector import IrodoriConnector
 
 STUB_SCRIPT = r"""#!/usr/bin/env python3
@@ -27,6 +27,24 @@ exit_code = int(os.environ.get("STUB_EXIT", "0"))
 if exit_code:
     print("speech: truncated at maximum duration", file=sys.stderr)
     sys.exit(exit_code)
+
+if os.environ.get("STUB_PLACEHOLDER_HEADER"):
+    # speech.cpp writing to a pipe cannot seek back to fix the WAV header,
+    # so chunk sizes stay at placeholder values.
+    rate = 48000
+    frames = rate // 4
+    samples = b"\x00\x40" * frames
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(samples)
+    data = bytearray(buf.getvalue())
+    data[4:8] = (0xFFFFFFFF).to_bytes(4, "little")
+    data[40:44] = (0xFFFFFFFE).to_bytes(4, "little")
+    sys.stdout.buffer.write(bytes(data))
+    sys.exit(0)
 
 if os.environ.get("STUB_GARBAGE"):
     sys.stdout.buffer.write(b"this is not a wav file")
@@ -57,7 +75,7 @@ def stub_env(tmp_path, monkeypatch):
     model.write_bytes(b"GGUF-dummy")
     argv_file = tmp_path / "argv.json"
     monkeypatch.setenv("STUB_ARGV_FILE", str(argv_file))
-    for var in ("STUB_EXIT", "STUB_GARBAGE", "IRODORI_MODEL", "SPEECH_CPP_BIN"):
+    for var in ("STUB_EXIT", "STUB_GARBAGE", "STUB_PLACEHOLDER_HEADER", "IRODORI_MODEL", "SPEECH_CPP_BIN"):
         monkeypatch.delenv(var, raising=False)
 
     def make_connector(**kwargs):
@@ -196,3 +214,18 @@ async def test_metadata_contains_engine_and_sample_rate(stub_env):
     assert resp.metadata.get("engine") == "irodori"
     assert resp.metadata.get("sample_rate") == 48000
     assert os.path.isabs(resp.metadata.get("model", "")) or resp.metadata.get("model")
+
+
+async def test_placeholder_wav_header_is_normalized(stub_env, monkeypatch):
+    """パイプ出力でサイズ欄がプレースホルダの WAV でも長さが正しく返る。"""
+    import io
+    import wave
+
+    make_connector, _, _ = stub_env
+    monkeypatch.setenv("STUB_PLACEHOLDER_HEADER", "1")
+    resp = await make_connector().synthesize(TTSRequest(text="こんにちは"))
+    assert resp.success is True
+    assert resp.duration_sec is not None
+    assert abs(resp.duration_sec - 0.25) < 0.05
+    with wave.open(io.BytesIO(resp.audio_data), "rb") as w:
+        assert w.getnframes() == 48000 // 4
